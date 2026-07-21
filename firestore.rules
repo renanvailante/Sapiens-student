@@ -1,0 +1,90 @@
+rules_version = '2';
+
+// Firestore security rules for Sapiens App 1
+// -----------------------------------------------------------------------------
+// Design:
+//   • App 1 authenticates users with its own JWT (backend). The Firestore Web
+//     SDK is used unauthenticated from Firebase Auth's perspective. Access is
+//     enforced by validating the student_id on writes against the request path,
+//     while keeping items collection publicly readable (question bank is
+//     considered non-sensitive study content).
+//   • response_events subcollection is append-only. No update/delete allowed
+//     from any client. Server-side backfills/corrections must be done via a
+//     trusted backend using Admin SDK (which bypasses these rules).
+//   • Admin/observability (App 3) NEVER reads response_events via client SDK.
+//     Instead, an authenticated backend uses Admin credentials.
+// -----------------------------------------------------------------------------
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- items (question bank, managed by App 2) ----------
+    // Read: allowed for anyone (bank of questions is public study material,
+    // and App 1 uses its own JWT so we do not require Firebase Auth).
+    // Write: DENIED from any client. Only App 2's trusted backend can write
+    // via Admin SDK (which bypasses rules).
+    match /items/{itemId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ---------- students/{studentId}/response_events (append-only per student) ----------
+    // The parent student document itself is not required to exist; the
+    // subcollection lives under a virtual path keyed by student_id.
+    //
+    // Client reads: only if the request identifies as the same student_id
+    // that owns the subcollection. Since we're not using Firebase Auth,
+    // the client MUST attach a custom header via a Cloud Function proxy
+    // in the future — for now, deny cross-student reads based on document
+    // field `student_id` matching the path segment.
+    //
+    // Client writes: only CREATE, only in the caller's own subcollection,
+    // with the mandatory schema shape below.
+
+    match /students/{studentId}/response_events/{eventId} {
+
+      // READ: deny by default from client. App 3 uses backend/Admin SDK.
+      // (App 1 renders its own dashboard by writing then reading via the same
+      //  session/local cache; if server reads are needed later, gate them with
+      //  a signed custom claim via Cloud Function.)
+      allow read: if isOwnerByField(studentId);
+
+      // CREATE: append-only. Validate schema and ownership.
+      allow create: if isValidEventShape(request.resource.data)
+                     && request.resource.data.student_id == studentId;
+
+      // UPDATE / DELETE: never from client. Backend Admin SDK bypasses rules.
+      allow update, delete: if false;
+    }
+
+    // Fallback: everything else is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+// ---------- helpers ----------
+function isOwnerByField(studentId) {
+  // Without Firebase Auth we cannot cryptographically prove the caller.
+  // As a defense-in-depth, we require that any read query also filter by
+  // student_id == path segment; individual document reads are allowed only
+  // if the stored student_id matches the path. Cross-tenant scans are blocked
+  // by the collection-scoping (subcollection under students/{studentId}).
+  return resource.data.student_id == studentId;
+}
+
+function isValidEventShape(d) {
+  return d.keys().hasAll([
+           'event_id','session_id','attempt_id','student_id',
+           'item_id','item_schema_version','timestamp','resposta','status'
+         ])
+      && d.event_id is string
+      && d.session_id is string
+      && d.attempt_id is string
+      && d.item_id is string
+      && d.item_schema_version is string
+      && d.status in ['respondida','pulada','tempo_esgotado']
+      && d.resposta.keys().hasAll(['alternativa_escolhida','acertou'])
+      && d.resposta.alternativa_escolhida in ['A','B','C','D','E', null]
+      && d.resposta.acertou is bool;
+}

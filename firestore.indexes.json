@@ -1,0 +1,65 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "fonte.ano", "order": "DESCENDING" },
+        { "fieldPath": "fonte.numero", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "prova_id", "order": "ASCENDING" },
+        { "fieldPath": "fonte.numero", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "fonte.banca", "order": "ASCENDING" },
+        { "fieldPath": "fonte.ano", "order": "DESCENDING" },
+        { "fieldPath": "fonte.caderno", "order": "ASCENDING" },
+        { "fieldPath": "disciplina", "order": "ASCENDING" },
+        { "fieldPath": "fonte.numero", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "disciplina", "order": "ASCENDING" },
+        { "fieldPath": "tema_objetivo", "order": "ASCENDING" },
+        { "fieldPath": "dificuldade_global", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "items",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "disciplina", "order": "ASCENDING" },
+        { "fieldPath": "dificuldade_global", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "response_events",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "student_id", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "response_events",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "item_id", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
